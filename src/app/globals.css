@@ -1,0 +1,123 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700;800&display=swap');
+
+:root {
+  color-scheme: dark;
+}
+
+html, body {
+  background: #07070A;
+  color: #C9C6D4;
+}
+
+body {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  position: relative;
+  min-height: 100vh;
+}
+
+/* Ambient CRT texture: faint scanlines + top vignette glow, fixed so it
+   doesn't scroll with content. Respects reduced-motion by simply never
+   animating — this layer is static. */
+.crt-field {
+  pointer-events: none;
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  background-image:
+    repeating-linear-gradient(to bottom, rgba(255,255,255,0.022) 0px, rgba(255,255,255,0.022) 1px, transparent 1px, transparent 3px),
+    radial-gradient(120% 100% at 50% -10%, rgba(124,58,237,0.12) 0%, rgba(7,7,10,0) 55%);
+  mix-blend-mode: screen;
+}
+
+.crt-vignette {
+  pointer-events: none;
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  box-shadow: inset 0 0 220px rgba(0,0,0,0.75);
+}
+
+::selection {
+  background: #7C3AED;
+  color: #07070A;
+}
+
+/* Custom scrollbar to match the terminal aesthetic */
+::-webkit-scrollbar { width: 10px; }
+::-webkit-scrollbar-track { background: #0D0D12; }
+::-webkit-scrollbar-thumb { background: #232030; border-radius: 0; }
+::-webkit-scrollbar-thumb:hover { background: #4C2A8C; }
+
+.glitch {
+  position: relative;
+  display: inline-block;
+}
+.glitch::before,
+.glitch::after {
+  content: attr(data-text);
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  overflow: hidden;
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .glitch:hover::before {
+    opacity: 0.8;
+    color: #3FEBA5;
+    transform: translate(-2px, -1px);
+    clip-path: inset(0 0 55% 0);
+    animation: glitch-shift 0.4s steps(2, end) 1;
+  }
+  .glitch:hover::after {
+    opacity: 0.8;
+    color: #A78BFA;
+    transform: translate(2px, 1px);
+    clip-path: inset(45% 0 0 0);
+    animation: glitch-shift 0.4s steps(2, end) 1 reverse;
+  }
+}
+@keyframes glitch-shift {
+  0% { transform: translate(0, 0); }
+  50% { transform: translate(-3px, 1px); }
+  100% { transform: translate(2px, -1px); }
+}
+
+.text-glow {
+  text-shadow: 0 0 18px rgba(124, 58, 237, 0.55);
+}
+
+.grain-border {
+  border: 1px solid #232030;
+}
+
+.input {
+  width: 100%;
+  background: #0D0D12;
+  border: 1px solid #232030;
+  border-radius: 2px;
+  padding: 0.65rem 0.8rem;
+  font-size: 0.85rem;
+  color: #C9C6D4;
+  font-family: inherit;
+  outline: none;
+  transition: border-color 0.15s ease;
+}
+.input::placeholder { color: #6E6B7E; }
+.input:focus {
+  border-color: #7C3AED;
+  box-shadow: 0 0 0 2px rgba(124, 58, 237, 0.25);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}

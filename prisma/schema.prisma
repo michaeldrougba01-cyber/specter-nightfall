@@ -1,0 +1,136 @@
+// SPECTER — Project Nightfall
+// Database schema. SQLite by default for easy local setup;
+// point DATABASE_URL at Postgres for production deployment
+// (provider = "postgresql") without changing the models below.
+//
+// NOTE ON ENUMS: SQLite's Prisma connector doesn't support native enums,
+// so status/state fields below are typed as String with a `@default`
+// and a comment listing the allowed values. Every value is still
+// validated against a strict Zod enum server-side before it's written
+// (see src/lib/validation.ts) — nothing here is unenforced, the
+// enforcement just lives in code instead of the database schema. If you
+// switch `provider` to "postgresql" for production, you can optionally
+// convert these back to real Prisma `enum` types at that point.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ---------------------------------------------------------------------------
+// Visibility states (RecordState): PUBLIC | UNDER_REVIEW | INTERNAL | VERIFIED
+// Only PUBLIC/VERIFIED records are ever returned by public API routes /
+// rendered on public pages. Enforced in the query layer (see src/lib and
+// src/app/api routes), not just here.
+//
+// LeadStatus:        NEW | UNDER_REVIEW | INVESTIGATED | REJECTED | SPAM
+// HypothesisStatus:  UNVERIFIED | INVESTIGATING | SUPPORTED | DISPROVED
+// Confidence:        LOW | MEDIUM | HIGH
+// ---------------------------------------------------------------------------
+
+// The single owner/investigator account. Deliberately not a general
+// "users" table — this platform has one authenticated operator role.
+model Owner {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  createdAt    DateTime @default(now())
+  notes        Note[]
+}
+
+model Lead {
+  id          String      @id @default(cuid())
+  title       String
+  description String
+  sourceUrl   String?
+  category    String
+  confidence  String      @default("LOW") // LOW | MEDIUM | HIGH
+  anonymous   Boolean     @default(true)
+  contactInfo String? // only present if submitter opted in; owner-only visibility
+  status      String      @default("NEW") // NEW | UNDER_REVIEW | INVESTIGATED | REJECTED | SPAM
+  ipHash      String? // hashed, for abuse/rate-limit purposes only
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  files       FileAsset[]
+  notes       Note[]
+}
+
+model Hypothesis {
+  id                 String   @id @default(cuid())
+  title              String
+  description        String
+  supportingEvidence String
+  counterEvidence    String?
+  confidence         String   @default("LOW") // LOW | MEDIUM | HIGH
+  status             String   @default("UNVERIFIED") // UNVERIFIED | INVESTIGATING | SUPPORTED | DISPROVED
+  state              String   @default("UNDER_REVIEW") // PUBLIC | UNDER_REVIEW | INTERNAL | VERIFIED
+  submittedBy        String? // optional display name, never required
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+  notes              Note[]
+}
+
+model EvidenceCard {
+  id         String      @id @default(cuid())
+  caseId     String // e.g. NIGHTFALL-014
+  finding    String
+  source     String
+  evidence   String
+  confidence String      @default("MEDIUM") // LOW | MEDIUM | HIGH
+  state      String      @default("INTERNAL") // PUBLIC | UNDER_REVIEW | INTERNAL | VERIFIED
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+  files      FileAsset[]
+  notes      Note[]
+}
+
+model TimelineEvent {
+  id          String   @id @default(cuid())
+  title       String
+  description String
+  eventDate   DateTime
+  category    String // discovery | transaction | report | update
+  state       String   @default("INTERNAL") // PUBLIC | UNDER_REVIEW | INTERNAL | VERIFIED
+  createdAt   DateTime @default(now())
+}
+
+model Update {
+  id        String   @id @default(cuid())
+  headline  String
+  body      String
+  state     String   @default("INTERNAL") // PUBLIC | UNDER_REVIEW | INTERNAL | VERIFIED
+  createdAt DateTime @default(now())
+}
+
+model FileAsset {
+  id         String        @id @default(cuid())
+  filename   String
+  storedName String
+  mimeType   String
+  sizeBytes  Int
+  createdAt  DateTime      @default(now())
+  lead       Lead?         @relation(fields: [leadId], references: [id])
+  leadId     String?
+  evidence   EvidenceCard? @relation(fields: [evidenceId], references: [id])
+  evidenceId String?
+}
+
+// Internal-only investigator notes attachable to any record type.
+// Never exposed on any public route.
+model Note {
+  id           String        @id @default(cuid())
+  body         String
+  createdAt    DateTime      @default(now())
+  owner        Owner         @relation(fields: [ownerId], references: [id])
+  ownerId      String
+  lead         Lead?         @relation(fields: [leadId], references: [id])
+  leadId       String?
+  hypothesis   Hypothesis?   @relation(fields: [hypothesisId], references: [id])
+  hypothesisId String?
+  evidence     EvidenceCard? @relation(fields: [evidenceId], references: [id])
+  evidenceId   String?
+}
