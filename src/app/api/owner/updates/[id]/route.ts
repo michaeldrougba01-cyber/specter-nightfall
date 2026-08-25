@@ -3,19 +3,21 @@ import { prisma } from "@/lib/db";
 import { requireOwner } from "@/lib/auth";
 import { updateSchema } from "@/lib/validation";
 
-export async function PATCH(req: NextRequest, { params }: { params: { id: string } }) {
+export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   await requireOwner();
+  const { id } = await params;
   const json = await req.json().catch(() => null);
   const parsed = updateSchema.partial().safeParse(json);
   if (!parsed.success) {
     return NextResponse.json({ error: "Validation failed." }, { status: 400 });
   }
-  const update = await prisma.update.update({ where: { id: params.id }, data: parsed.data });
+  const update = await prisma.update.update({ where: { id: id }, data: parsed.data });
   return NextResponse.json({ update });
 }
 
-export async function DELETE(_req: NextRequest, { params }: { params: { id: string } }) {
+export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   await requireOwner();
-  await prisma.update.delete({ where: { id: params.id } });
+  const { id } = await params;
+  await prisma.update.delete({ where: { id: id } });
   return NextResponse.json({ ok: true });
 }
